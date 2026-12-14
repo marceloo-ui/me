@@ -1,0 +1,7 @@
+# aveline.fish
+aveline.fish/
+
+# junk
+.vscode/
+.DS_Store
+Thumbs.db
