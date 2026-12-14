@@ -35,6 +35,83 @@ class Stars {
 
 new Stars();
 
+// ---- visitor counter (Firebase Realtime Database) ----
+// The apiKey is not a secret; access is controlled by your database rules.
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyDfPjPjaekeD6S67BDYbOsSXWHIi_5xgF0",
+  authDomain: "visitors-b8da3.firebaseapp.com",
+  databaseURL: "https://visitors-b8da3-default-rtdb.firebaseio.com",
+  projectId: "visitors-b8da3",
+  storageBucket: "visitors-b8da3.firebasestorage.app",
+  messagingSenderId: "1090709479897",
+  appId: "1:1090709479897:web:c90046e947095f856eb9c8",
+};
+
+const FIREBASE_SDK_VERSION = "13.5.0";
+
+function localVisitorCount() {
+  const STORAGE_KEY = "etti-visitors";
+  let count = parseInt(localStorage.getItem(STORAGE_KEY) || "0", 10);
+  if (!sessionStorage.getItem("etti-visited")) {
+    count += 1;
+    localStorage.setItem(STORAGE_KEY, String(count));
+    sessionStorage.setItem("etti-visited", "1");
+  }
+  return count;
+}
+
+function getVisitorId() {
+  let id = localStorage.getItem("etti-visitor-id");
+  if (!id) {
+    id =
+      (typeof crypto !== "undefined" && crypto.randomUUID && crypto.randomUUID()) ||
+      Date.now().toString(36) + Math.random().toString(36).slice(2);
+    localStorage.setItem("etti-visitor-id", id);
+  }
+  return id;
+}
+
+async function initVisitorCounter() {
+  const el = document.getElementById("visitor-count");
+  if (!el) return;
+
+  if (!FIREBASE_CONFIG.apiKey || !FIREBASE_CONFIG.databaseURL) {
+    el.textContent = `visitors: ${localVisitorCount()}`;
+    return;
+  }
+
+  el.textContent = "visitors: …";
+  try {
+    const base = `https://www.gstatic.com/firebasejs/${FIREBASE_SDK_VERSION}`;
+    const [{ initializeApp }, { getDatabase, ref, get, runTransaction, set }] =
+      await Promise.all([
+        import(`${base}/firebase-app.js`),
+        import(`${base}/firebase-database.js`),
+      ]);
+
+    const db = getDatabase(initializeApp(FIREBASE_CONFIG));
+    const visitorId = getVisitorId();
+    const countRef = ref(db, "visitors/count");
+    const seenRef = ref(db, `visitors/seen/${visitorId}`);
+
+    let count;
+    const seenSnap = await get(seenRef);
+    if (seenSnap.exists()) {
+      count = (await get(countRef)).val() || 0;
+    } else {
+      const result = await runTransaction(countRef, (current) => (current || 0) + 1);
+      await set(seenRef, true);
+      count = result.snapshot ? result.snapshot.val() : (await get(countRef)).val() || 0;
+    }
+
+    el.textContent = `visitors: ${count}`;
+  } catch (err) {
+    console.error("Firebase visitor counter failed, using local fallback:", err);
+    el.textContent = `visitors: ${localVisitorCount()}`;
+  }
+}
+initVisitorCounter();
+
 // ---- discord presence via Lanyard ----
 // 1. Put your Discord user ID below (enable Developer Mode in Discord,
 //    right-click yourself -> Copy User ID).
