@@ -55,6 +55,26 @@ a:hover {
   animation: twinkle var(--dur, 3s) ease-in-out var(--delay, 0s) infinite alternate;
 }
 
+.float-text {
+  position: absolute;
+  z-index: 0;
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 11px;
+  line-height: 1.4;
+  pointer-events: none;
+  user-select: none;
+  white-space: nowrap;
+  text-shadow: 0 0 8px rgba(255, 255, 255, 0.2);
+  animation: floatFade var(--fdur, 8s) ease-in-out forwards;
+}
+
+@keyframes floatFade {
+  0% { opacity: 0; transform: translateY(6px); }
+  15% { opacity: var(--fmax, 0.45); transform: translateY(0); }
+  75% { opacity: var(--fmax, 0.45); transform: translateY(-4px); }
+  100% { opacity: 0; transform: translateY(-10px); }
+}
+
 @keyframes twinkle {
   from {
     opacity: 0.05;
@@ -70,6 +90,10 @@ a:hover {
   .star {
     animation: none;
     opacity: 0.5;
+  }
+  .float-text {
+    animation: none;
+    opacity: 0.35;
   }
 }
 

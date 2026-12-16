@@ -3,6 +3,12 @@ class Stars {
   constructor() {
     this.container = document.querySelector(".stars-container");
     if (!this.container) return;
+    this.phrases = [
+      "ruskian",
+      "vel",
+      "fefe",
+      "seef",
+    ];
     this.init();
   }
 
@@ -10,6 +16,7 @@ class Stars {
     for (let i = 0; i < 80; i++) {
       this.createStar();
     }
+    this.schedulePhrase();
   }
 
   createStar() {
@@ -31,6 +38,32 @@ class Stars {
 
     this.container.appendChild(star);
   }
+
+  schedulePhrase() {
+    const delay = 1500 + Math.random() * 3500;
+    setTimeout(() => {
+      this.spawnPhrase();
+      this.schedulePhrase();
+    }, delay);
+  }
+
+  spawnPhrase() {
+    if (!this.container || !this.phrases.length) return;
+    const el = document.createElement("span");
+    el.className = "float-text";
+    el.textContent = this.phrases[Math.floor(Math.random() * this.phrases.length)];
+    el.setAttribute("aria-hidden", "true");
+
+    const pad = 6;
+    el.style.left = pad + Math.random() * 75 + "%";
+    el.style.top = pad + Math.random() * 85 + "%";
+    const dur = 6 + Math.random() * 5;
+    el.style.setProperty("--fdur", dur.toFixed(2) + "s");
+    el.style.setProperty("--fmax", (0.3 + Math.random() * 0.35).toFixed(2));
+
+    this.container.appendChild(el);
+    setTimeout(() => el.remove(), dur * 1000 + 200);
+  }
 }
 
 new Stars();
@@ -51,24 +84,9 @@ const FIREBASE_SDK_VERSION = "13.5.0";
 
 function localVisitorCount() {
   const STORAGE_KEY = "etti-visitors";
-  let count = parseInt(localStorage.getItem(STORAGE_KEY) || "0", 10);
-  if (!sessionStorage.getItem("etti-visited")) {
-    count += 1;
-    localStorage.setItem(STORAGE_KEY, String(count));
-    sessionStorage.setItem("etti-visited", "1");
-  }
+  const count = parseInt(localStorage.getItem(STORAGE_KEY) || "0", 10) + 1;
+  localStorage.setItem(STORAGE_KEY, String(count));
   return count;
-}
-
-function getVisitorId() {
-  let id = localStorage.getItem("etti-visitor-id");
-  if (!id) {
-    id =
-      (typeof crypto !== "undefined" && crypto.randomUUID && crypto.randomUUID()) ||
-      Date.now().toString(36) + Math.random().toString(36).slice(2);
-    localStorage.setItem("etti-visitor-id", id);
-  }
-  return id;
 }
 
 async function initVisitorCounter() {
@@ -83,26 +101,16 @@ async function initVisitorCounter() {
   el.textContent = "visitors: …";
   try {
     const base = `https://www.gstatic.com/firebasejs/${FIREBASE_SDK_VERSION}`;
-    const [{ initializeApp }, { getDatabase, ref, get, runTransaction, set }] =
+    const [{ initializeApp }, { getDatabase, ref, get, runTransaction }] =
       await Promise.all([
         import(`${base}/firebase-app.js`),
         import(`${base}/firebase-database.js`),
       ]);
 
     const db = getDatabase(initializeApp(FIREBASE_CONFIG));
-    const visitorId = getVisitorId();
     const countRef = ref(db, "visitors/count");
-    const seenRef = ref(db, `visitors/seen/${visitorId}`);
-
-    let count;
-    const seenSnap = await get(seenRef);
-    if (seenSnap.exists()) {
-      count = (await get(countRef)).val() || 0;
-    } else {
-      const result = await runTransaction(countRef, (current) => (current || 0) + 1);
-      await set(seenRef, true);
-      count = result.snapshot ? result.snapshot.val() : (await get(countRef)).val() || 0;
-    }
+    const result = await runTransaction(countRef, (current) => (current || 0) + 1);
+    const count = result.snapshot ? result.snapshot.val() : (await get(countRef)).val() || 0;
 
     el.textContent = `visitors: ${count}`;
   } catch (err) {
